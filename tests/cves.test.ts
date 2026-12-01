@@ -7,11 +7,11 @@ it('keeps CVE records ordered oldest to newest by CVE number', () => {
 });
 
 it('keeps published and pending records with valid severity scores', () => {
-  expect(cveRecords).toHaveLength(19);
-  expect(cveRecords.slice(0, 4).map((record) => record.cve)).toEqual(['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-105679']);
+  expect(cveRecords).toHaveLength(20);
+  expect(cveRecords.slice(0, 5).map((record) => record.cve)).toEqual(['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-105679', 'CVE-2026-138670']);
   expect(cveRecords.every((record) => record.score === undefined || record.score > 0)).toBe(true);
   expect(cveRecords.filter((record) => record.cve === 'Pending')).toHaveLength(15);
-  expect(cveRecords.every((record) => !record.program.toLowerCase().includes('totolink'))).toBe(true);
+  expect(cveRecords.filter((record) => record.program === 'TOTOLINK/X6000R')).toHaveLength(1);
   const pendingWithAdvisories = cveRecords.filter((record) => record.advisoryUrl);
   expect(pendingWithAdvisories).toHaveLength(15);
   expect(pendingWithAdvisories.every((record) => record.cve === 'Pending')).toBe(true);
@@ -24,8 +24,9 @@ it('keeps published and pending records with valid severity scores', () => {
   expect(cveRecords.filter((record) => record.program === 'nautobot')).toHaveLength(2);
   expect(cveRecords).toContainEqual({ cve: 'CVE-2026-94612', program: 'goauthentik/authentik', severity: 'High', score: 7.4, writeup: 'cve-2026-94612-authentik-saml-audience' });
   expect(cveRecords).toContainEqual({ cve: 'CVE-2026-105679', program: 'TryGhost/Ghost', severity: 'High', score: 7.3, writeup: 'cve-2026-105679-ghost-file-upload-xss' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-138670', program: 'TOTOLINK/X6000R', severity: 'Critical', score: 9.8, writeup: 'cve-2026-138670-totolink-x6000r-unauth-rce' });
   expect(cveRecords.filter((record) => record.cve === 'Pending').every((record) => record.writeup === '')).toBe(true);
-  expect(cveRecords.filter((record) => record.cve !== 'Pending')).toHaveLength(4);
+  expect(cveRecords.filter((record) => record.cve !== 'Pending')).toHaveLength(5);
   expect(cveRecords.filter((record) => record.program === 'TryGhost/Ghost' && record.score === 7.3).map((record) => record.cve)).toEqual(['CVE-2026-105679']);
   expect(cveRecords.filter((record) => record.program === 'TryGhost/Ghost' && record.score === 4.3 && record.advisoryUrl)).toHaveLength(2);
   expect(cveRecords).toContainEqual({ cve: 'Pending', program: 'craftcms', severity: 'Low', writeup: '', advisoryUrl: 'https://github.com/craftcms/cms/security/advisories/GHSA-w5rh-mhxj-wr8r' });
@@ -49,9 +50,9 @@ it('ranks severity so Moderate < High < Critical', () => {
 it('keeps assigned CVEs first in either ID direction and pending severity/scores descending', () => {
   for (const ascending of [true, false]) {
     const sorted = [...cveRecords].sort((a, b) => compareCves(a, b, ascending));
-    const assigned = sorted.slice(0, 4).map((r) => r.cve);
-    expect(assigned).toEqual(ascending ? ['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-105679'] : ['CVE-2026-105679', 'CVE-2026-94612', 'CVE-2026-61726', 'CVE-2026-61663']);
-    const pending = sorted.slice(4);
+    const assigned = sorted.slice(0, 5).map((r) => r.cve);
+    expect(assigned).toEqual(ascending ? ['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-105679', 'CVE-2026-138670'] : ['CVE-2026-138670', 'CVE-2026-105679', 'CVE-2026-94612', 'CVE-2026-61726', 'CVE-2026-61663']);
+    const pending = sorted.slice(5);
     expect(pending.every((r) => r.cve === 'Pending')).toBe(true);
     for (let i = 1; i < pending.length; i++) {
       expect(severityRank[pending[i - 1].severity]).toBeGreaterThanOrEqual(severityRank[pending[i].severity]);
