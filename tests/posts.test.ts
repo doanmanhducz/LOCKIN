@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { getPostsByType, getPublishedPosts, postPath } from '../src/lib/posts';
+// @ts-ignore Vitest supplies Node's runtime module without project-wide Node typings.
+import { readFileSync } from 'node:fs';
 
 const posts = [
   { id: 'older', data: { type: 'blog', slug: 'older', date: '2026-01-01', draft: false } },
@@ -15,4 +17,9 @@ it('filters post types and builds trailing-slash static routes', () => {
   expect(getPostsByType(posts, 'blog').map((post) => post.id)).toEqual(['older']);
   expect(postPath('writeup', 'newer')).toBe('/writeups/newer/');
   expect(postPath('blog', 'older')).toBe('/blog/older/');
+});
+
+it('keeps empty post-grid tracks so a short final page does not stretch its cards', () => {
+  const styles = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  expect(styles).toContain('repeat(auto-fill,minmax(230px,1fr))');
 });
