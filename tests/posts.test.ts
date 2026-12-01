@@ -23,3 +23,11 @@ it('keeps empty post-grid tracks so a short final page does not stretch its card
   const styles = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
   expect(styles).toContain('repeat(auto-fill,minmax(230px,1fr))');
 });
+
+it('builds writeup pagination URLs from internal paths with the base path exactly once', () => {
+  const page = readFileSync(new URL('../src/pages/writeups/[...page].astro', import.meta.url), 'utf8');
+  expect(page).toContain("sitePath(pageNumber === 1 ? '/writeups/' : `/writeups/${pageNumber}/`)");
+  expect(page).toContain('writeupPagePath(page.currentPage - 1)');
+  expect(page).toContain('writeupPagePath(page.currentPage + 1)');
+  expect(page).not.toContain('sitePath(page.url.');
+});

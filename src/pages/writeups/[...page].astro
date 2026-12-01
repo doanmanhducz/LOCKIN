@@ -13,6 +13,7 @@ export const getStaticPaths = (async ({ paginate }) => {
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { page } = Astro.props as Props;
+const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/writeups/' : `/writeups/${pageNumber}/`);
 ---
 
 <BaseLayout title="Write-Ups" currentPath="/writeups">
@@ -28,13 +29,12 @@ const { page } = Astro.props as Props;
     {page.lastPage > 1 && <nav class="writeup-pagination" aria-label="Write-up pages">
       <span class="writeup-pagination-status">Page {page.currentPage} of {page.lastPage}</span>
       <div class="writeup-pagination-links">
-        {page.url.prev && <a class="writeup-page-step" href={sitePath(page.url.prev)}>← Previous</a>}
+        {page.url.prev && <a class="writeup-page-step" href={writeupPagePath(page.currentPage - 1)}>← Previous</a>}
         {Array.from({ length: page.lastPage }, (_, index) => {
           const pageNumber = index + 1;
-          const path = pageNumber === 1 ? '/writeups/' : `/writeups/${pageNumber}/`;
-          return <a class="writeup-page-number" href={sitePath(path)} aria-label={`Page ${pageNumber}`} aria-current={pageNumber === page.currentPage ? 'page' : undefined}>{pageNumber}</a>;
+          return <a class="writeup-page-number" href={writeupPagePath(pageNumber)} aria-label={`Page ${pageNumber}`} aria-current={pageNumber === page.currentPage ? 'page' : undefined}>{pageNumber}</a>;
         })}
-        {page.url.next && <a class="writeup-page-step" href={sitePath(page.url.next)}>Next →</a>}
+        {page.url.next && <a class="writeup-page-step" href={writeupPagePath(page.currentPage + 1)}>Next →</a>}
       </div>
     </nav>}
   </section>
