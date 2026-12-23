@@ -1,7 +1,7 @@
 ---
 import { sitePath } from '../lib/paths';
 type Heading = { depth: number; slug: string; text: string };
-type PostEntry = { data: { type: 'writeup' | 'blog'; slug: string; coverImage?: string; title: string; date: Date; tags: string[] } };
+type PostEntry = { data: { type: 'writeup' | 'blog'; slug: string; coverImage?: string; coverPosition?: string; title: string; date: Date; tags: string[] } };
 const { entry, Content, headings } = Astro.props as { entry: PostEntry; Content: any; headings: Heading[] };
 const isWriteup = entry.data.type === 'writeup';
 const back = isWriteup ? '/writeups/' : '/blog/';
@@ -13,7 +13,7 @@ const label = isWriteup ? 'Write-Ups' : 'Blog';
   <div class="post-layout">
     <article class="article">
       <header>
-        {entry.data.coverImage && <img class="article-cover" src={sitePath(entry.data.coverImage)} alt={`Abstract cover for ${entry.data.title}`} width="1280" height="720" loading="eager" fetchpriority="high" decoding="async" />}
+        {entry.data.coverImage && <img class="article-cover" style={{objectPosition: entry.data.coverPosition}} src={sitePath(entry.data.coverImage)} alt="" width="1280" height="720" loading="eager" fetchpriority="high" decoding="async" />}
         <p class="command">$ cat {entry.data.slug}.md</p>
         <h1>{entry.data.title}</h1>
         <p class="article-meta"><time>{entry.data.date.toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' })}</time>{entry.data.tags.map((tag) => <span>{tag}</span>)}</p>
