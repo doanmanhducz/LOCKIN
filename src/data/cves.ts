@@ -1,6 +1,10 @@
 export type Severity = 'Critical' | 'High' | 'Moderate' | 'Low';
+export const categories = ['GitHub Advisory', 'IoT', 'WordPress', 'Bug Bounty'] as const;
+type Category = typeof categories[number];
+export const researchPageSize = 8;
 
 export type CveRecord = {
+  category?: Category;
   cve: string;
   program: string;
   severity: Severity;
@@ -15,7 +19,7 @@ export const cveRecords: CveRecord[] = [
   { cve: 'CVE-2026-61726', program: 'TandoorRecipes/recipes', severity: 'High', score: 8.1, writeup: 'cve-2026-61726-tandoor-recipes' },
   { cve: 'CVE-2026-94612', program: 'goauthentik/authentik', severity: 'High', score: 7.4, writeup: 'cve-2026-94612-authentik-saml-audience' },
   { cve: 'CVE-2026-105679', program: 'TryGhost/Ghost', severity: 'High', score: 7.3, writeup: 'cve-2026-105679-ghost-file-upload-xss' },
-  { cve: 'CVE-2026-138670', program: 'TOTOLINK/X6000R', severity: 'Critical', score: 9.8, writeup: 'cve-2026-138670-totolink-x6000r-unauth-rce' },
+  { category: 'IoT', cve: 'CVE-2026-138670', program: 'TOTOLINK/X6000R', severity: 'Critical', score: 9.8, writeup: 'cve-2026-138670-totolink-x6000r-unauth-rce' },
   { cve: 'Pending', program: 'Baserow', severity: 'High', score: 7.5, writeup: '', advisoryUrl: 'https://github.com/baserow/baserow/security/advisories/GHSA-r4rf-mcfj-8vm8' },
   { cve: 'Pending', program: 'TryGhost/Ghost', severity: 'High', score: 8.1, writeup: '', advisoryUrl: 'https://github.com/TryGhost/Ghost/security/advisories/GHSA-q55r-w7fh-rmh6' },
   { cve: 'Pending', program: 'TryGhost/Ghost', severity: 'Moderate', score: 4.3, writeup: '', advisoryUrl: 'https://github.com/TryGhost/Ghost/security/advisories/GHSA-vm82-r49m-224q' },
@@ -32,6 +36,8 @@ export const cveRecords: CveRecord[] = [
   { cve: 'Pending', program: 'plane', severity: 'Moderate', score: 5.4, writeup: '', advisoryUrl: 'https://github.com/makeplane/plane/security/advisories/GHSA-vfqm-7rh7-84hq' },
   { cve: 'Pending', program: 'TandoorRecipes/recipes', severity: 'Moderate', score: 5.4, writeup: '', advisoryUrl: 'https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-5p9v-743w-79h3#event-1213988' },
 ];
+
+export const categoryOf = (record: CveRecord): Category => record.category ?? 'GitHub Advisory';
 
 export const severityRank: Record<Severity, number> = { Low: 1, Moderate: 2, High: 3, Critical: 4 };
 

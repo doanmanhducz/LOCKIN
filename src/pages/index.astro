@@ -3,8 +3,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { portfolio, site } from '../config/site';
 import { sitePath } from '../lib/paths';
 import { postPath } from '../lib/posts';
-import { cveRecords, compareCves } from '../data/cves';
-const pageSize = 10;
+import { categories, categoryOf, cveRecords, compareCves, researchPageSize as pageSize } from '../data/cves';
+const groups = categories.map(name => ({
+  name,
+  records: cveRecords.filter(record => categoryOf(record) === name).sort((a,b) => compareCves(a,b)),
+}));
+const firstCount = groups[0].records.length;
+const maxCount = Math.max(...groups.map(group => group.records.length));
 const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending').length;
 ---
 <BaseLayout title="Security Research Portfolio" currentPath="/">
@@ -29,14 +34,34 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
 
   <section class="section reveal" id="research" aria-labelledby="research-title">
     <header class="section-title research-heading"><p>$ cat cves.log</p><h2 id="research-title">Research</h2><i></i></header>
-    <div class="research-table-summary"><aside class="cve-counter" aria-label={`${publishedCveCount} assigned CVEs out of ${cveRecords.length} total records`}><span>CVEs assigned:</span><strong>{publishedCveCount}</strong><span>CVEs total:</span><strong>{cveRecords.length}</strong></aside></div>
-    <div class="cve-table-wrap"><table class="cve-table"><thead><tr><th><button class="cve-sort-button" id="cve-sort-toggle" type="button" aria-label="Sort CVE numbers from oldest to newest" aria-sort="ascending">CVE Number <span aria-hidden="true">↑</span></button></th><th><div class="cve-filter" data-filter="program"><button class="cve-filter-button" type="button" aria-expanded="false">Program <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{Array.from(new Set(cveRecords.map((record) => record.program))).sort().map((program) => <label><input type="checkbox" value={program} checked /> <span>{program}</span></label>)}</div></div></th><th><div class="cve-filter" data-filter="severity"><button class="cve-filter-button" type="button" aria-expanded="false">Severity <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{['Critical', 'High', 'Moderate', 'Low'].filter((severity) => cveRecords.some((record) => record.severity === severity)).map((severity) => <label><input type="checkbox" value={severity} checked /> <span>{severity}</span></label>)}</div></div></th></tr></thead><tbody id="cve-body">{[...cveRecords].sort((a, b) => compareCves(a, b)).map((record, index) => <tr hidden={index >= pageSize} data-cve={record.cve} data-program={record.program} data-severity={record.severity} data-score={record.score}><td>{record.writeup ? <a href={sitePath(postPath('writeup', record.writeup))}>{record.cve}</a> : record.advisoryUrl ? <a class="pending-cve" href={record.advisoryUrl} target="_blank" rel="noreferrer">GHSA</a> : <span class="pending-cve">{record.cve}</span>}</td><td>{record.program}</td><td><span class:list={['severity', `severity-${record.severity.toLowerCase()}`]}>{record.severity}{record.score === undefined ? '' : ` ${record.score.toFixed(1)}`}</span></td></tr>)}</tbody></table></div>
+    <div class="research-table-summary">
+      <div class="research-groups" role="group" aria-label="Research categories">
+        {groups.map(({ name, records }, index) => (
+          <button type="button" data-category={name} aria-pressed={index === 0 ? 'true' : 'false'} aria-controls="cve-body">
+            {name}<span>{records.length}</span>
+          </button>
+        ))}
+      </div>
+      <aside class="cve-counter" aria-label="All categories">
+        <span>CVEs assigned</span><strong>{publishedCveCount}</strong>
+        <span>Total findings</span><strong>{cveRecords.length}</strong>
+      </aside>
+    </div>
+    <div class="cve-table-wrap"><table class="cve-table"><thead><tr><th><button class="cve-sort-button" id="cve-sort-toggle" type="button" aria-label="Sort CVE numbers from oldest to newest" aria-sort="ascending">CVE Number <span aria-hidden="true">↑</span></button></th><th><div class="cve-filter" data-filter="program"><button class="cve-filter-button" type="button" aria-expanded="false">Program <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{Array.from(new Set(cveRecords.map((record) => record.program))).sort().map((program) => <label><input type="checkbox" value={program} checked /> <span>{program}</span></label>)}</div></div></th><th><div class="cve-filter" data-filter="severity"><button class="cve-filter-button" type="button" aria-expanded="false">Severity <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{['Critical', 'High', 'Moderate', 'Low'].filter((severity) => cveRecords.some((record) => record.severity === severity)).map((severity) => <label><input type="checkbox" value={severity} checked /> <span>{severity}</span></label>)}</div></div></th></tr></thead><tbody id="cve-body">
+      {groups.map(({name, records}, groupIndex) => records.map((record, index) => (
+        <tr hidden={groupIndex !== 0 || index >= pageSize} data-category={name} data-cve={record.cve} data-program={record.program} data-severity={record.severity} data-score={record.score}>
+          <td>{record.writeup ? <a href={sitePath(postPath('writeup', record.writeup))}>{record.cve}</a> : record.advisoryUrl ? <a class="pending-cve" href={record.advisoryUrl} target="_blank" rel="noreferrer">GHSA</a> : <span class="pending-cve">{record.cve}</span>}</td>
+          <td>{record.program}</td>
+          <td><span class:list={['severity', `severity-${record.severity.toLowerCase()}`]}>{record.severity}{record.score === undefined ? '' : ` ${record.score.toFixed(1)}`}</span></td>
+        </tr>
+      )))}
+    </tbody></table></div>
     <div class="cve-pagination">
-      <p id="cve-page-status" role="status">Showing 1–{Math.min(pageSize, cveRecords.length)} of {cveRecords.length}</p>
+      <p id="cve-page-status" role="status">Showing 1–{Math.min(pageSize, firstCount)} of {firstCount}</p>
       <nav aria-label="Research table pages" id="cve-pages">
         <button type="button" data-page-step="-1" aria-label="Previous page" disabled>‹</button>
-        {Array.from({ length: Math.ceil(cveRecords.length / pageSize) }, (_, index) => <button type="button" data-page={index + 1} aria-label={`Page ${index + 1}`} aria-current={index === 0 ? 'page' : undefined}>{index + 1}</button>)}
-        <button type="button" data-page-step="1" aria-label="Next page" disabled={cveRecords.length <= pageSize}>›</button>
+        {Array.from({ length: Math.ceil(maxCount / pageSize) }, (_, index) => <button type="button" data-page={index + 1} hidden={index * pageSize >= firstCount} aria-label={`Page ${index + 1}`} aria-current={index === 0 ? 'page' : undefined}>{index + 1}</button>)}
+        <button type="button" data-page-step="1" aria-label="Next page" disabled={firstCount <= pageSize}>›</button>
       </nav>
     </div>
   </section>
@@ -68,11 +93,13 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
     if (!reduceMotion) { const observer = new IntersectionObserver((entries, current) => entries.forEach((entry) => { if (entry.isIntersecting) { entry.target.classList.add('is-visible'); current.unobserve(entry.target); } }), { threshold: .12 }); reveal.forEach((section) => observer.observe(section)); }
   </script>
  <script>
-  import { compareCves, type Severity } from '../data/cves';
-  const cveBody = document.querySelector<HTMLElement>('#cve-body');
+  import { compareCves, researchPageSize as pageSize, type Severity } from '../data/cves';
+  const cveBody = document.querySelector<HTMLTableSectionElement>('#cve-body');
   const cveToggle = document.querySelector<HTMLButtonElement>('#cve-sort-toggle');
   let cveAscending = true;
-  const pageSize = 10;
+  const groupButtons = document.querySelectorAll<HTMLButtonElement>('.research-groups button');
+  let category = groupButtons[0].dataset.category;
+  const groupRows = () => [...(cveBody?.rows ?? [])].filter(row => row.dataset.category === category);
   let currentPage = 1;
   const pageNav = document.querySelector<HTMLElement>('#cve-pages');
   const pageStatus = document.querySelector<HTMLElement>('#cve-page-status');
@@ -82,14 +109,14 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
     const activePrograms = selectedValues(document.querySelector<HTMLElement>('[data-filter="program"]')!);
     const activeSeverities = selectedValues(document.querySelector<HTMLElement>('[data-filter="severity"]')!);
     const rowRecord = (row: HTMLTableRowElement) => ({ cve: row.dataset.cve ?? 'Pending', severity: row.dataset.severity as Severity, score: Number(row.dataset.score) });
-    const rows = [...cveBody.querySelectorAll('tr')].sort((a, b) => compareCves(rowRecord(a), rowRecord(b), cveAscending));
+    const rows = groupRows().sort((a, b) => compareCves(rowRecord(a), rowRecord(b), cveAscending));
     const matchingRows = rows.filter((row) => activePrograms.includes(row.dataset.program ?? '') && activeSeverities.includes(row.dataset.severity ?? ''));
     const pageCount = Math.ceil(matchingRows.length / pageSize);
     currentPage = resetPage ? 1 : Math.max(1, Math.min(currentPage, pageCount));
     const start = (currentPage - 1) * pageSize;
     const visibleRows = new Set(matchingRows.slice(start, start + pageSize));
     rows.forEach((row) => { row.hidden = !visibleRows.has(row); cveBody.appendChild(row); });
-    if (pageStatus) pageStatus.textContent = matchingRows.length ? `Showing ${start + 1}–${Math.min(start + pageSize, matchingRows.length)} of ${matchingRows.length}` : 'No matching CVEs';
+    if (pageStatus) pageStatus.textContent = matchingRows.length ? `Showing ${start + 1}–${Math.min(start + pageSize, matchingRows.length)} of ${matchingRows.length}` : rows.length ? 'No matching findings' : `No findings published in ${category} yet.`;
     if (pageNav) {
       pageNav.hidden = pageCount <= 1;
       pageNav.querySelectorAll<HTMLButtonElement>('[data-page]').forEach((button) => {
@@ -113,7 +140,26 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
   cveToggle?.addEventListener('click', () => { cveAscending = !cveAscending; cveToggle.setAttribute('aria-sort', cveAscending ? 'ascending' : 'descending'); cveToggle.setAttribute('aria-label', `Sort CVE numbers ${cveAscending ? 'from oldest to newest' : 'from newest to oldest'}`); const arrow = cveToggle.querySelector('span'); if (arrow) arrow.textContent = cveAscending ? '↑' : '↓'; applyCveView(); });
   document.querySelectorAll<HTMLElement>('.cve-filter').forEach((filter) => { const button = filter.querySelector<HTMLButtonElement>('.cve-filter-button'); const menu = filter.querySelector<HTMLElement>('.cve-filter-menu'); const all = filter.querySelector<HTMLInputElement>('[data-select-all]'); const options = [...filter.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not([data-select-all])')]; const syncAll = () => { if (all) all.checked = options.length > 0 && options.every((option) => option.checked); }; const placeMenu = () => { if (!menu || matchMedia('(max-width:600px)').matches || !button) return; const rect = button.getBoundingClientRect(); const width = Math.min(280, innerWidth - 40); const left = Math.max(12, Math.min(rect.left + scrollX, scrollX + innerWidth - width - 12)); menu.style.top = `${rect.bottom + scrollY + 8}px`; menu.style.left = `${left}px`; }; if (menu) { menu.dataset.filterOwner = filter.dataset.filter ?? ''; document.body.appendChild(menu); menu.addEventListener('click', (event) => event.stopPropagation()); } button?.addEventListener('click', (event) => { event.stopPropagation(); const isOpen = !menu?.hasAttribute('hidden'); document.querySelectorAll<HTMLElement>('.cve-filter-menu').forEach((other) => other.hidden = true); document.querySelectorAll<HTMLButtonElement>('.cve-filter-button').forEach((other) => other.setAttribute('aria-expanded', 'false')); if (menu) menu.hidden = isOpen; if (!isOpen) placeMenu(); button.setAttribute('aria-expanded', String(!isOpen)); }); all?.addEventListener('change', () => { options.forEach((option) => { option.checked = all.checked; }); applyCveView(); }); options.forEach((input) => input.addEventListener('change', () => { syncAll(); applyCveView(); })); syncAll(); });
   document.addEventListener('click', () => { document.querySelectorAll<HTMLElement>('.cve-filter-menu').forEach((menu) => menu.hidden = true); document.querySelectorAll<HTMLButtonElement>('.cve-filter-button').forEach((button) => button.setAttribute('aria-expanded', 'false')); });
-  applyCveView();
+  function selectCategory(button: HTMLButtonElement) {
+    category = button.dataset.category;
+    groupButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    for (const row of cveBody?.rows ?? []) row.hidden = true;
+    const rows = groupRows();
+    document.querySelectorAll<HTMLElement>('.cve-filter-menu').forEach(menu => {
+      const key = menu.dataset.filterOwner!;
+      const values = new Set(rows.map(row => row.dataset[key]));
+      menu.querySelectorAll<HTMLInputElement>('input').forEach(input => {
+        input.checked = true;
+        if (!input.hasAttribute('data-select-all')) input.closest('label')!.hidden = !values.has(input.value);
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('.cve-table th button').forEach(control => control.disabled = !rows.length);
+    applyCveView();
+  }
+  groupButtons.forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.category !== category) selectCategory(button);
+  }));
+  selectCategory(groupButtons[0]);
 </script>
 </BaseLayout>
 
@@ -128,6 +174,25 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
   .cve-pagination button:disabled{opacity:.35;cursor:default}
   @media(max-width:600px){.cve-pagination{flex-direction:column;gap:10px}}
   @media(max-width:400px){.cve-pagination{font-size:.62rem;gap:6px}.cve-pagination nav{gap:4px}.cve-pagination button{min-width:30px;height:32px;padding:0 6px}}
-  .research-heading{margin-bottom:28px}.research-table-summary{display:flex;justify-content:flex-end;margin:0 0 10px}.cve-counter{display:grid;grid-template-columns:auto auto;justify-content:start;gap:.28rem .32rem;padding:.62rem .8rem;border:1px solid var(--border);border-radius:9px;background:linear-gradient(135deg,#17172bdb,#101324d9);box-shadow:0 12px 26px #05050d66;backdrop-filter:blur(8px)}.cve-counter span{color:var(--accent-dim);font:600 .61rem 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase}.cve-counter strong{color:#f3b7d5;font:600 .95rem/1 'JetBrains Mono',monospace;text-shadow:0 0 16px #efaddb48}@media(max-width:720px){.research-heading{margin-bottom:22px}.research-table-summary{margin-bottom:8px}}
+  .research-heading{margin-bottom:28px}
+  .research-table-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+  .research-groups{display:flex;gap:6px;padding:5px;border:1px solid var(--border);border-radius:12px;background:#111424db}
+  .research-groups button{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;min-height:42px;border:1px solid transparent;border-radius:8px;color:var(--muted);background:transparent;font:500 .76rem 'JetBrains Mono',monospace;cursor:pointer}
+  .research-groups span{padding:2px 6px;border-radius:5px;background:#9ddad915;color:var(--accent-dim);font-size:.7rem}
+  .research-groups button:hover{background:#ffffff08;color:var(--text)}
+  .research-groups button:focus-visible{outline:2px solid var(--accent-dim)}
+  .research-groups button[aria-pressed=true]{color:var(--accent);border-color:#efaddb73;background:#efaddb14}
+  .research-groups button[aria-pressed=true] span{background:#efaddb20;color:inherit}
+  .cve-counter{display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 12px;font:600 .65rem 'JetBrains Mono',monospace;color:var(--accent-dim);text-transform:uppercase;letter-spacing:.05em}
+  .cve-counter strong{color:var(--accent);font-size:.88rem;text-align:right}
+  .cve-filter-menu label[hidden]{display:none}
+  .cve-table th button:disabled{cursor:default;opacity:.65}
+  @media(max-width:850px){
+    .research-table-summary{flex-direction:column-reverse;align-items:stretch}
+    .cve-counter{display:flex;justify-content:center;gap:7px;font-size:.58rem}
+    .cve-counter strong:first-of-type{margin-right:12px}
+    .research-groups{display:grid;grid-template-columns:1fr 1fr}
+    .research-groups button{justify-content:space-between;padding:7px;gap:4px;font-size:clamp(.6rem,2.6vw,.76rem)}
+  }
   @media(max-width:600px){.cve-table-wrap{overflow:hidden}.cve-table{min-width:0;table-layout:fixed}.cve-table th,.cve-table td{padding:10px 6px;font-size:.68rem}.cve-table th{font-size:.58rem}.cve-table th:nth-child(1),.cve-table td:nth-child(1){width:32%}.cve-table th:nth-child(2),.cve-table td:nth-child(2){width:40%}.cve-table th:nth-child(3),.cve-table td:nth-child(3){width:28%}.cve-table td:nth-child(2){overflow-wrap:anywhere}.severity{padding:2px 4px;font-size:.58rem;white-space:nowrap}}
 </style>

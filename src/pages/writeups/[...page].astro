@@ -8,7 +8,7 @@ import { sitePath } from '../../lib/paths';
 
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = getPostsByType(await getCollection('posts'), 'writeup');
-  return paginate(posts, { pageSize: 4 });
+  return paginate(posts, { pageSize: 8 });
 }) satisfies GetStaticPaths;
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
