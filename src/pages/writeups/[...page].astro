@@ -9,21 +9,24 @@ import { categories, categoryOf, cveRecords } from '../../data/cves';
 
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = getPostsByType(await getCollection('posts'), 'writeup');
-  return paginate(posts, { pageSize: 8, props: { posts } });
+  const bySlug = new Map(cveRecords.filter(r => r.writeup).map(r => [r.writeup, r]));
+  const cards = posts.map(entry => {
+    const { title, tags, slug } = entry.data;
+    const record = bySlug.get(slug);
+    return {
+      entry,
+      record,
+      category: record ? categoryOf(record) : undefined,
+      keywords: [record?.cve, record?.program, title, slug, ...tags].join(' '),
+    };
+  });
+  // Stable sort keeps newer posts first on ties and unscored posts last.
+  cards.sort((a, b) => (b.record?.score ?? -1) - (a.record?.score ?? -1));
+  return paginate(cards, { pageSize: 8, props: { cards } });
 }) satisfies GetStaticPaths;
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
-const { page, posts } = Astro.props as Props;
-const bySlug = new Map(cveRecords.filter(r => r.writeup).map(r => [r.writeup, r]));
-const cards = posts.map(entry => {
-  const record = bySlug.get(entry.data.slug);
-  const { title, tags, slug } = entry.data;
-  return {
-    entry,
-    category: record ? categoryOf(record) : undefined,
-    keywords: [record?.cve, record?.program, title, slug, ...tags].join(' '),
-  };
-});
+const { page, cards } = Astro.props as Props;
 const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/writeups/' : `/writeups/${pageNumber}/`);
 ---
 
@@ -51,9 +54,15 @@ const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/wr
       </div>
     </div>
     <div class="post-grid" id="writeup-list" data-size={page.size} data-page={page.currentPage}>
-      {cards.map(({entry, category, keywords}, index) => (
+      {cards.map(({entry, record, category, keywords}, index) => (
         <div data-category={category} data-keywords={keywords} hidden={index < page.start || index > page.end}>
-          <PostCard entry={entry} />
+          <PostCard entry={entry}>
+            <Fragment slot="severity">
+              {record && <span class:list={['severity', `severity-${record.severity.toLowerCase()}`]}>
+                {record.severity}{record.score === undefined ? '' : ` ${record.score.toFixed(1)}`}
+              </span>}
+            </Fragment>
+          </PostCard>
         </div>
       ))}
     </div>
@@ -178,6 +187,7 @@ const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/wr
   .writeup-groups button[aria-pressed=true] span{color:inherit;background:#efaddb20}
   .writeup-tools button:focus-visible,.writeup-empty button:focus-visible{outline:2px solid var(--accent-dim)}
   .post-grid>div{min-width:0}
+  .post-grid .severity{font:600 .65rem/1.35 'JetBrains Mono',monospace;padding:2px 6px;white-space:nowrap}
   .post-grid :global(.post-card){height:100%;display:flex;flex-direction:column}
   .post-grid :global(.post-card-body){flex:1}
   .writeup-empty{display:grid;justify-items:center;padding:34px 0;color:var(--muted);font:500 .84rem 'JetBrains Mono',monospace}
