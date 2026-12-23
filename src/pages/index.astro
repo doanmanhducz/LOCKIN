@@ -4,12 +4,11 @@ import { portfolio, site } from '../config/site';
 import { sitePath } from '../lib/paths';
 import { postPath } from '../lib/posts';
 import { categories, categoryOf, cveRecords, compareCves, researchPageSize as pageSize } from '../data/cves';
-const groups = categories.map(name => ({
-  name,
-  records: cveRecords.filter(record => categoryOf(record) === name).sort((a,b) => compareCves(a,b)),
-}));
-const firstCount = groups[0].records.length;
-const maxCount = Math.max(...groups.map(group => group.records.length));
+const records = [...cveRecords].sort((a, b) => compareCves(a, b));
+const groups = [
+  { name: 'All', count: records.length },
+  ...categories.map(name => ({ name, count: records.filter(record => categoryOf(record) === name).length })),
+];
 const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending').length;
 ---
 <BaseLayout title="Security Research Portfolio" currentPath="/">
@@ -36,9 +35,9 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
     <header class="section-title research-heading"><p>$ cat cves.log</p><h2 id="research-title">Research</h2><i></i></header>
     <div class="research-table-summary">
       <div class="research-groups" role="group" aria-label="Research categories">
-        {groups.map(({ name, records }, index) => (
+        {groups.map(({ name, count }, index) => (
           <button type="button" data-category={name} aria-pressed={index === 0 ? 'true' : 'false'} aria-controls="cve-body">
-            {name}<span>{records.length}</span>
+            {name}<span>{count}</span>
           </button>
         ))}
       </div>
@@ -48,20 +47,20 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
       </aside>
     </div>
     <div class="cve-table-wrap"><table class="cve-table"><thead><tr><th><button class="cve-sort-button" id="cve-sort-toggle" type="button" aria-label="Sort CVE numbers from oldest to newest" aria-sort="ascending">CVE Number <span aria-hidden="true">↑</span></button></th><th><div class="cve-filter" data-filter="program"><button class="cve-filter-button" type="button" aria-expanded="false">Program <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{Array.from(new Set(cveRecords.map((record) => record.program))).sort().map((program) => <label><input type="checkbox" value={program} checked /> <span>{program}</span></label>)}</div></div></th><th><div class="cve-filter" data-filter="severity"><button class="cve-filter-button" type="button" aria-expanded="false">Severity <span aria-hidden="true">▾</span></button><div class="cve-filter-menu" hidden><label class="cve-filter-all"><input type="checkbox" data-select-all checked /> <span>Select all</span></label>{['Critical', 'High', 'Moderate', 'Low'].filter((severity) => cveRecords.some((record) => record.severity === severity)).map((severity) => <label><input type="checkbox" value={severity} checked /> <span>{severity}</span></label>)}</div></div></th></tr></thead><tbody id="cve-body">
-      {groups.map(({name, records}, groupIndex) => records.map((record, index) => (
-        <tr hidden={groupIndex !== 0 || index >= pageSize} data-category={name} data-cve={record.cve} data-program={record.program} data-severity={record.severity} data-score={record.score}>
+      {records.map((record, index) => (
+        <tr hidden={index >= pageSize} data-category={categoryOf(record)} data-cve={record.cve} data-program={record.program} data-severity={record.severity} data-score={record.score}>
           <td>{record.writeup ? <a href={sitePath(postPath('writeup', record.writeup))}>{record.cve}</a> : record.advisoryUrl ? <a class="pending-cve" href={record.advisoryUrl} target="_blank" rel="noreferrer">GHSA</a> : <span class="pending-cve">{record.cve}</span>}</td>
           <td>{record.program}</td>
           <td><span class:list={['severity', `severity-${record.severity.toLowerCase()}`]}>{record.severity}{record.score === undefined ? '' : ` ${record.score.toFixed(1)}`}</span></td>
         </tr>
-      )))}
+      ))}
     </tbody></table></div>
     <div class="cve-pagination">
-      <p id="cve-page-status" role="status">Showing 1–{Math.min(pageSize, firstCount)} of {firstCount}</p>
+      <p id="cve-page-status" role="status">Showing 1–{Math.min(pageSize, records.length)} of {records.length}</p>
       <nav aria-label="Research table pages" id="cve-pages">
         <button type="button" data-page-step="-1" aria-label="Previous page" disabled>‹</button>
-        {Array.from({ length: Math.ceil(maxCount / pageSize) }, (_, index) => <button type="button" data-page={index + 1} hidden={index * pageSize >= firstCount} aria-label={`Page ${index + 1}`} aria-current={index === 0 ? 'page' : undefined}>{index + 1}</button>)}
-        <button type="button" data-page-step="1" aria-label="Next page" disabled={firstCount <= pageSize}>›</button>
+        {Array.from({ length: Math.ceil(records.length / pageSize) }, (_, index) => <button type="button" data-page={index + 1} aria-label={`Page ${index + 1}`} aria-current={index === 0 ? 'page' : undefined}>{index + 1}</button>)}
+        <button type="button" data-page-step="1" aria-label="Next page" disabled={records.length <= pageSize}>›</button>
       </nav>
     </div>
   </section>
@@ -99,7 +98,7 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
   let cveAscending = true;
   const groupButtons = document.querySelectorAll<HTMLButtonElement>('.research-groups button');
   let category = groupButtons[0].dataset.category;
-  const groupRows = () => [...(cveBody?.rows ?? [])].filter(row => row.dataset.category === category);
+  const groupRows = () => [...(cveBody?.rows ?? [])].filter(row => category === 'All' || row.dataset.category === category);
   let currentPage = 1;
   const pageNav = document.querySelector<HTMLElement>('#cve-pages');
   const pageStatus = document.querySelector<HTMLElement>('#cve-page-status');
@@ -187,11 +186,12 @@ const publishedCveCount = cveRecords.filter((record) => record.cve !== 'Pending'
   .cve-counter strong{color:var(--accent);font-size:.88rem;text-align:right}
   .cve-filter-menu label[hidden]{display:none}
   .cve-table th button:disabled{cursor:default;opacity:.65}
-  @media(max-width:850px){
+  @media(max-width:920px){
     .research-table-summary{flex-direction:column-reverse;align-items:stretch}
     .cve-counter{display:flex;justify-content:center;gap:7px;font-size:.58rem}
     .cve-counter strong:first-of-type{margin-right:12px}
     .research-groups{display:grid;grid-template-columns:1fr 1fr}
+    .research-groups button:first-child{grid-column:1 / -1}
     .research-groups button{justify-content:space-between;padding:7px;gap:4px;font-size:clamp(.6rem,2.6vw,.76rem)}
   }
   @media(max-width:600px){.cve-table-wrap{overflow:hidden}.cve-table{min-width:0;table-layout:fixed}.cve-table th,.cve-table td{padding:10px 6px;font-size:.68rem}.cve-table th{font-size:.58rem}.cve-table th:nth-child(1),.cve-table td:nth-child(1){width:32%}.cve-table th:nth-child(2),.cve-table td:nth-child(2){width:40%}.cve-table th:nth-child(3),.cve-table td:nth-child(3){width:28%}.cve-table td:nth-child(2){overflow-wrap:anywhere}.severity{padding:2px 4px;font-size:.58rem;white-space:nowrap}}
