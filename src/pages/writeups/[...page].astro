@@ -5,14 +5,25 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard.astro';
 import { getPostsByType } from '../../lib/posts';
 import { sitePath } from '../../lib/paths';
+import { categories, categoryOf, cveRecords } from '../../data/cves';
 
 export const getStaticPaths = (async ({ paginate }) => {
   const posts = getPostsByType(await getCollection('posts'), 'writeup');
-  return paginate(posts, { pageSize: 8 });
+  return paginate(posts, { pageSize: 8, props: { posts } });
 }) satisfies GetStaticPaths;
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
-const { page } = Astro.props as Props;
+const { page, posts } = Astro.props as Props;
+const bySlug = new Map(cveRecords.filter(r => r.writeup).map(r => [r.writeup, r]));
+const cards = posts.map(entry => {
+  const record = bySlug.get(entry.data.slug);
+  const { title, tags, slug } = entry.data;
+  return {
+    entry,
+    category: record ? categoryOf(record) : undefined,
+    keywords: [record?.cve, record?.program, title, slug, ...tags].join(' '),
+  };
+});
 const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/writeups/' : `/writeups/${pageNumber}/`);
 ---
 
@@ -23,24 +34,162 @@ const writeupPagePath = (pageNumber: number) => sitePath(pageNumber === 1 ? '/wr
       <h1>Write-Ups</h1>
       <i></i>
     </header>
-    <div class="post-grid">
-      {page.data.map((entry) => <PostCard entry={entry} />)}
+    <div class="writeup-tools" hidden>
+      <label class="search-box">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+        </svg>
+        <input type="search" aria-label="Search write-ups" placeholder="Search by CVE, product, title or tag" aria-controls="writeup-list" aria-keyshortcuts="/" autocomplete="off" spellcheck="false" />
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <div role="group" aria-label="Write-up categories" class="writeup-groups">
+        {['All', ...categories].map(name => (
+          <button type="button" data-category={name} aria-pressed={name === 'All' ? 'true' : 'false'} aria-controls="writeup-list">
+            {name}<span>{name === 'All' ? cards.length : cards.filter(card => card.category === name).length}</span>
+          </button>
+        ))}
+      </div>
     </div>
-    {page.lastPage > 1 && <nav class="writeup-pagination" aria-label="Write-up pages">
-      <span class="writeup-pagination-status">Page {page.currentPage} of {page.lastPage}</span>
-      <div class="writeup-pagination-links">
-        {page.url.prev && <a class="writeup-page-step" href={writeupPagePath(page.currentPage - 1)}>← Previous</a>}
+    <div class="post-grid" id="writeup-list" data-size={page.size} data-page={page.currentPage}>
+      {cards.map(({entry, category, keywords}, index) => (
+        <div data-category={category} data-keywords={keywords} hidden={index < page.start || index > page.end}>
+          <PostCard entry={entry} />
+        </div>
+      ))}
+    </div>
+    <div class="writeup-empty" hidden>
+      <p>No matching write-ups.</p>
+      <button type="button">Reset filters</button>
+    </div>
+    <nav class="writeup-pagination" aria-label="Write-up pages">
+      <span class="writeup-pagination-status" role="status">Showing {page.start + 1}–{page.end + 1} of {page.total}</span>
+      <div class="writeup-pagination-links" hidden={page.lastPage <= 1}>
+        <a class="writeup-page-step" rel="prev" hidden={!page.url.prev} href={page.url.prev ? writeupPagePath(page.currentPage - 1) : undefined}>← Previous</a>
         {Array.from({ length: page.lastPage }, (_, index) => {
           const pageNumber = index + 1;
           return <a class="writeup-page-number" href={writeupPagePath(pageNumber)} aria-label={`Page ${pageNumber}`} aria-current={pageNumber === page.currentPage ? 'page' : undefined}>{pageNumber}</a>;
         })}
-        {page.url.next && <a class="writeup-page-step" href={writeupPagePath(page.currentPage + 1)}>Next →</a>}
+        <a class="writeup-page-step" rel="next" hidden={!page.url.next} href={page.url.next ? writeupPagePath(page.currentPage + 1) : undefined}>Next →</a>
       </div>
-    </nav>}
+    </nav>
   </section>
 </BaseLayout>
 
+<script>
+  const tools = document.querySelector<HTMLElement>('.writeup-tools')!;
+  const input = tools.querySelector('input')!;
+  const groups = [...tools.querySelectorAll('button')];
+  const grid = document.querySelector<HTMLElement>('#writeup-list')!;
+  const size = Number(grid.dataset.size);
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const cards = [...grid.querySelectorAll<HTMLElement>('[data-keywords]')].map(element => ({
+    element, text: normalize(element.dataset.keywords!), category: element.dataset.category,
+  }));
+  const empty = document.querySelector<HTMLElement>('.writeup-empty')!;
+  const status = document.querySelector<HTMLElement>('.writeup-pagination-status')!;
+  const links = document.querySelector<HTMLElement>('.writeup-pagination-links')!;
+  const pages = [...links.querySelectorAll<HTMLAnchorElement>('.writeup-page-number')];
+  const paths = pages.map(link => link.pathname);
+  const url = new URL(location.href);
+  input.value = url.searchParams.get('q') ?? '';
+  let category = groups.find(button => button.dataset.category === url.searchParams.get('category'))?.dataset.category ?? 'All';
+
+  function render(requested = 1) {
+    const terms = normalize(input.value).split(' ');
+    const hits = cards.filter(card => terms.every(term => card.text.includes(term)));
+    const results = hits.filter(card => category === 'All' || card.category === category);
+    const total = results.length;
+    const last = Math.ceil(total / size);
+    const current = Math.max(1, Math.min(requested, last));
+    const start = (current - 1) * size;
+    const visible = new Set(results.slice(start, start + size));
+    cards.forEach(card => card.element.hidden = !visible.has(card));
+    groups.forEach(button => {
+      const name = button.dataset.category;
+      button.setAttribute('aria-pressed', String(name === category));
+      button.querySelector('span')!.textContent = String(name === 'All' ? hits.length : hits.filter(card => card.category === name).length);
+    });
+    empty.hidden = total > 0;
+    empty.querySelector('p')!.textContent = !input.value.trim() && category !== 'All'
+      ? `No ${category} write-ups yet.` : 'No matching write-ups.';
+    status.textContent = total ? `Showing ${start + 1}–${Math.min(start + size, total)} of ${total}` : '0 write-ups';
+    if (input.value.trim()) url.searchParams.set('q', input.value.trim());
+    else url.searchParams.delete('q');
+    if (category === 'All') url.searchParams.delete('category');
+    else url.searchParams.set('category', category);
+    if (paths[current - 1]) url.pathname = paths[current - 1];
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+    links.hidden = last <= 1;
+    function setLink(link: HTMLAnchorElement, n: number) {
+      link.hidden = n < 1 || n > last;
+      if (!link.hidden) link.href = paths[n - 1] + url.search;
+    }
+    pages.forEach((link, i) => {
+      setLink(link, i + 1);
+      if (current === i + 1) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    setLink(links.querySelector('a[rel="prev"]')!, current - 1);
+    setLink(links.querySelector('a[rel="next"]')!, current + 1);
+  }
+
+  groups.forEach(button => button.addEventListener('click', () => {
+    category = button.dataset.category!;
+    render();
+  }));
+  input.addEventListener('input', () => render());
+  empty.querySelector('button')!.addEventListener('click', () => {
+    category = 'All';
+    input.value = '';
+    render();
+    input.focus();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      input.value = '';
+      render();
+    }
+    if (event.key === '/' && !(event.target as Element).closest('input, textarea, select, [contenteditable]')) {
+      event.preventDefault();
+      input.focus();
+    }
+  });
+  render(Number(grid.dataset.page));
+  tools.hidden = false;
+</script>
+
 <style>
+  .listing [hidden]{display:none!important}
+  .listing .section-title{margin-bottom:26px}
+  .writeup-tools{margin-bottom:22px;font:500 .78rem 'JetBrains Mono',monospace}
+  .search-box{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:50px;border-radius:10px;background:#171b2bf5;color:var(--accent-dim);border:1px solid var(--border);transition:border-color .2s,box-shadow .2s}
+  .search-box:focus-within{border-color:var(--accent-dim);box-shadow:0 0 0 3px #9ddad914}
+  .search-box input{flex:1;min-width:0;background:transparent;color:var(--text);border:0;outline:none;font:inherit;font-size:.86rem;line-height:2.6;caret-color:var(--accent);color-scheme:dark}
+  .search-box input::placeholder{color:var(--muted)}
+  .search-box kbd{border:1px solid var(--border);border-radius:5px;padding:3px 8px;color:var(--muted)}
+  .search-box:focus-within kbd{display:none}
+  .writeup-groups{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .writeup-tools button,.writeup-empty button{display:flex;align-items:center;gap:9px;padding:9px 12px;min-height:40px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;font:inherit}
+  .writeup-groups span{color:var(--accent-dim);background:#9ddad915;border-radius:5px;padding:2px 6px;font-size:.7rem}
+  .writeup-groups button:hover,.writeup-empty button:hover{background:#ffffff0a;color:var(--text)}
+  .writeup-groups button[aria-pressed=true],.writeup-empty button{color:var(--accent);border-color:#efaddb73;background:#efaddb14}
+  .writeup-groups button[aria-pressed=true] span{color:inherit;background:#efaddb20}
+  .writeup-tools button:focus-visible,.writeup-empty button:focus-visible{outline:2px solid var(--accent-dim)}
+  .post-grid>div{min-width:0}
+  .post-grid :global(.post-card){height:100%;display:flex;flex-direction:column}
+  .post-grid :global(.post-card-body){flex:1}
+  .writeup-empty{display:grid;justify-items:center;padding:34px 0;color:var(--muted);font:500 .84rem 'JetBrains Mono',monospace}
+  @media(max-width:740px){
+    .writeup-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .writeup-groups button{justify-content:space-between;gap:4px;padding:8px 6px;font-size:clamp(.6rem,2.7vw,.78rem)}
+    .writeup-groups button:first-child{grid-column:1/-1}
+    .search-box{padding:0 10px;gap:7px}
+    .search-box kbd{display:none}
+    .search-box input{font-size:1rem}
+    .search-box input::placeholder{font-size:clamp(.62rem,2.85vw,.86rem)}
+  }
   .writeup-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font:500 .72rem 'JetBrains Mono',monospace;color:var(--muted)}
   .writeup-pagination-links{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
   .writeup-pagination a{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:0 10px;border:1px solid var(--border);border-radius:7px;color:var(--accent-dim);background:#08100ebb;text-decoration:none;transition:background .15s,border-color .15s,color .15s}
