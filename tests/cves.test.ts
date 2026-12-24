@@ -8,14 +8,14 @@ it('keeps CVE records ordered oldest to newest by CVE number', () => {
 
 it('keeps published and pending records with valid severity scores', () => {
   expect(cveRecords).toHaveLength(29);
-  expect(cveRecords.slice(0, 5).map((record) => record.cve)).toEqual(['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-105679', 'CVE-2026-138670']);
+  expect(cveRecords.slice(0, 5).map((record) => record.cve)).toEqual(['CVE-2026-61663', 'CVE-2026-61726', 'CVE-2026-94612', 'CVE-2026-103267', 'CVE-2026-103283']);
   expect(cveRecords.every((record) => record.score === undefined || record.score > 0)).toBe(true);
-  expect(cveRecords.filter((record) => record.cve === 'Pending')).toHaveLength(14);
+  expect(cveRecords.filter((record) => record.cve === 'Pending')).toHaveLength(8);
   expect(cveRecords.filter((record) => record.program === 'TOTOLINK/X6000R')).toHaveLength(3);
   expect(cveRecords.filter((record) => record.program === 'TOTOLINK/A950RG')).toHaveLength(7);
   const pendingWithAdvisories = cveRecords.filter((record) => record.advisoryUrl);
   expect(pendingWithAdvisories).toHaveLength(15);
-  expect(pendingWithAdvisories.filter((record) => record.cve === 'Pending')).toHaveLength(14);
+  expect(pendingWithAdvisories.filter((record) => record.cve === 'Pending')).toHaveLength(8);
   expect(pendingWithAdvisories.every((record) => record.advisoryUrl?.startsWith('https://github.com/'))).toBe(true);
   expect(cveRecords.filter((record) => record.program === 'OpenAEV-Platform/openaev').map(({ cve, severity, score }) => ({ cve, severity, score }))).toEqual([
     { cve: 'Pending', severity: 'High', score: 8.1 },
@@ -28,13 +28,16 @@ it('keeps published and pending records with valid severity scores', () => {
   expect(cveRecords).toContainEqual({ category: 'IoT', cve: 'CVE-2026-138670', program: 'TOTOLINK/X6000R', severity: 'Critical', score: 9.8, writeup: 'cve-2026-138670-totolink-x6000r-unauth-rce' });
   expect(cveRecords).toContainEqual({ cve: 'CVE-2026-145634', program: 'grokability/snipe-it', severity: 'Moderate', score: 5.4, writeup: 'cve-2026-145634-snipe-it-csv-injection', advisoryUrl: 'https://github.com/grokability/snipe-it/security/advisories/GHSA-r5q4-mrrm-f59q' });
   expect(cveRecords.filter((record) => record.cve === 'Pending').every((record) => record.writeup === '')).toBe(true);
-  expect(cveRecords.filter((record) => record.cve !== 'Pending')).toHaveLength(15);
+  expect(cveRecords.filter((record) => record.cve !== 'Pending')).toHaveLength(21);
   expect(cveRecords.filter((record) => record.program === 'TryGhost/Ghost' && record.score === 7.3).map((record) => record.cve)).toEqual(['CVE-2026-105679']);
   expect(cveRecords.filter((record) => record.program === 'TryGhost/Ghost' && record.score === 4.3 && record.advisoryUrl)).toHaveLength(2);
-  expect(cveRecords).toContainEqual({ cve: 'Pending', program: 'craftcms', severity: 'Low', writeup: '', advisoryUrl: 'https://github.com/craftcms/cms/security/advisories/GHSA-w5rh-mhxj-wr8r' });
-  expect(cveRecords).toContainEqual({ cve: 'Pending', program: 'plane', severity: 'Moderate', score: 5.4, writeup: '', advisoryUrl: 'https://github.com/makeplane/plane/security/advisories/GHSA-vfqm-7rh7-84hq' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-103267', program: 'TryGhost/Ghost', severity: 'Moderate', score: 4.3, writeup: 'cve-2026-103267-ghost-staff-invite-email', advisoryUrl: 'https://github.com/TryGhost/Ghost/security/advisories/GHSA-xcgh-2828-cvmx' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-103283', program: 'TryGhost/Ghost', severity: 'High', score: 8.1, writeup: 'cve-2026-103283-ghost-session-2fa-bypass', advisoryUrl: 'https://github.com/TryGhost/Ghost/security/advisories/GHSA-q55r-w7fh-rmh6' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-103284', program: 'TryGhost/Ghost', severity: 'Moderate', score: 4.3, writeup: 'cve-2026-103284-ghost-feedback-disclosure', advisoryUrl: 'https://github.com/TryGhost/Ghost/security/advisories/GHSA-vm82-r49m-224q' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-109307', program: 'craftcms', severity: 'Moderate', score: 4.7, writeup: 'cve-2026-109307-craftcms-2fa-returnurl-xss', advisoryUrl: 'https://github.com/craftcms/cms/security/advisories/GHSA-w5rh-mhxj-wr8r' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-130697', program: 'nocodb', severity: 'High', score: 7.1, writeup: 'cve-2026-130697-nocodb-invite-token-disclosure', advisoryUrl: 'https://github.com/nocodb/nocodb/security/advisories/GHSA-hm8p-622v-9c6j' });
+  expect(cveRecords).toContainEqual({ cve: 'CVE-2026-135210', program: 'plane', severity: 'Moderate', score: 5.4, writeup: 'cve-2026-135210-plane-draft-authorization-bypass', advisoryUrl: 'https://github.com/makeplane/plane/security/advisories/GHSA-vfqm-7rh7-84hq' });
   expect(cveRecords.find((record) => record.program === 'Baserow')?.score).toBe(7.5);
-  expect(cveRecords).toContainEqual({ cve: 'Pending', program: 'nocodb', severity: 'High', score: 7.1, writeup: '', advisoryUrl: 'https://github.com/nocodb/nocodb/security/advisories/GHSA-hm8p-622v-9c6j' });
   expect(cveRecords).toContainEqual({ cve: 'Pending', program: 'TandoorRecipes/recipes', severity: 'Moderate', score: 5.4, writeup: '', advisoryUrl: 'https://github.com/TandoorRecipes/recipes/security/advisories/GHSA-5p9v-743w-79h3#event-1213988' });
 });
 
